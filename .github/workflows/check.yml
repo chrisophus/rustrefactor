@@ -1,0 +1,25 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The tests build throwaway git repositories and walk their history.
+          fetch-depth: 0
+
+      # rust-src is what rust-analyzer resolves the standard library from.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-src, clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@v2
+
+      # fmt, clippy, then the tests: the same gate as `make check`.
+      - run: make check

@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- `rustrefactor context --changed <ref> [--in <path>] [--json]`: the Rust
+  sibling of gorefactor's and tsrefactor's context provider for redline. One
+  rust-analyzer load, one pass resolving every changed span to its
+  declaration, then the `enclosing`, `caller`, `callee`, `removal`, `type`,
+  `sibling`, `test`, `history` and `indirect-caller` roles.
+- Callers reached through `use ... as ...` renames, which rust-analyzer's own
+  reference search does not find. Candidates come from the alias names, and a
+  candidate counts only when rust-analyzer resolves it to the changed item.
+- Unit tests inside `#[cfg(test)]` modules count as tests, not callers.
+- `--history-revisions` and `--history-spans`, as in tsrefactor.
