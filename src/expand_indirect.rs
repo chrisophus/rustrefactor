@@ -95,10 +95,13 @@ fn add_indirect_test_sites(b: &mut Builder, sites: &[UseSite]) {
     let mut by_key: HashMap<String, usize> = HashMap::new();
     // A test the direct walk already carries is not sent again as a second
     // hop: it reaches the change directly, which is the stronger statement.
-    let direct: Vec<String> = b.exps.iter().filter(|e| e.role == "test").map(|e| e.scope.clone()).collect();
+    // Matched by where the test sits, never by its name, the identity rule
+    // every other stage follows.
+    let direct: Vec<(String, u32, u32)> =
+        b.exps.iter().filter(|e| e.role == "test").map(|e| (e.file.clone(), e.start_line, e.end_line)).collect();
     for s in sites {
         let Some(encl) = test_enclosing(b, &s.rel, s.line) else { continue };
-        if b.is_changed(&encl.key) || direct.contains(&encl.scope) {
+        if b.is_changed(&encl.key) || direct.contains(&(encl.rel.clone(), encl.start, encl.end)) {
             continue;
         }
         let i = if let Some(&i) = by_key.get(&encl.key) {
