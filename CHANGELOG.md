@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
+First release. A Rust context provider for redline, mirroring gorefactor's and
+tsrefactor's `context --changed` for a workspace resolved through rust-analyzer.
+
 ### Added
 - `rustrefactor context --changed <ref> [--in <path>] [--json]`: the Rust
   sibling of gorefactor's and tsrefactor's context provider for redline. One
@@ -18,3 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   candidate counts only when rust-analyzer resolves it to the changed item.
 - Unit tests inside `#[cfg(test)]` modules count as tests, not callers.
 - `--history-revisions` and `--history-spans`, as in tsrefactor.
+- Release binaries for macOS (arm64, x86_64) and Linux (x86_64, arm64).
+
+[Unreleased]: https://github.com/chrisophus/rustrefactor/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/chrisophus/rustrefactor/releases/tag/v0.1.0

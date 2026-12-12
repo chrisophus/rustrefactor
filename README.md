@@ -16,6 +16,13 @@ it to the changed item.
 
 ## Install
 
+A release has a binary for macOS (arm64, x86_64) and Linux (x86_64, arm64). Download the tarball
+for your platform from https://github.com/chrisophus/rustrefactor/releases, check it against
+`checksums.txt`, and put `rustrefactor` on your PATH. The Linux binaries are built on Ubuntu 24.04
+and need glibc 2.39 or newer.
+
+To build from source instead:
+
 ```sh
 make install   # cargo install --path . --locked: puts `rustrefactor` in ~/.cargo/bin
 ```
