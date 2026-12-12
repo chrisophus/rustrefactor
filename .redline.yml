@@ -1,0 +1,8 @@
+# rustrefactor resolves this repository's own changes. Needs `rustrefactor`
+# on PATH (`make install`); without it redline reports the provider as absent
+# and reviews without it.
+context:
+  - name: rustrefactor
+    command: rustrefactor
+    args: ["context", "--changed", "{{base}}", "--json"]
+    scope: ["**/*.rs"]
