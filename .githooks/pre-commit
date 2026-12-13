@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Before a commit, in a second or two: rustfmt on the staged Rust files, and the staged shell
+# scripts parse. It checks the staged copy of each file. Clippy and the tests are in pre-push.
+# Turn the hooks on with: git config core.hooksPath .githooks
+# Sandbox Studio runs this hook as a check (.sandbox/sandbox.yaml, checks: hooks).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+bad=0
+while IFS= read -r -d '' f; do
+  case "$f" in
+    *.rs)
+      # rustfmt --check exits 0 for input on stdin whatever it finds; what it prints is the answer.
+      if [ -n "$(git show ":$f" | rustfmt --check --edition 2024 --config-path rustfmt.toml 2>&1)" ]; then
+        echo "$f is not formatted (cargo fmt)" >&2
+        bad=1
+      fi
+      ;;
+    *.sh | .githooks/*)
+      if ! git show ":$f" | bash -n 2>/dev/null; then
+        echo "$f does not parse" >&2
+        bad=1
+      fi
+      ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+[ "$bad" = 0 ] || echo "commit stopped; cargo fmt fixes the formatting; git commit --no-verify skips this hook" >&2
+exit "$bad"

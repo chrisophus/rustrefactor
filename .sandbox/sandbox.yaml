@@ -1,0 +1,23 @@
+# Sandbox Studio manifest (docs/manifest.md in the studio's repository). A tool with no app: a slot
+# is a worktree, the agent and the checks. The studio takes this repository's GitHub issues labelled
+# `agent` and turns each into a pull request.
+version: 1
+title: rustrefactor
+base_ref: origin/main
+
+hooks:
+  provision: .sandbox/provision.sh  # cargo fetch, once per slot, as the studio user
+
+agent:
+  allowed_paths: [.]               # the whole repository, except .sandbox/ and .github/
+  prompt: .sandbox/agent-prompt.md
+  bash_allow:
+    - "*"                          # an open shell; the checks run the agent's code anyway
+
+checks:
+  hooks: .githooks                 # pre-commit and pre-push, as a person runs them; CI runs make check
+  timeout: { pre-commit: 2m, pre-push: 25m }   # pre-push: about 4 minutes in a new slot (it builds every dependency), under a minute warm
+
+host:
+  commands: [cargo, rustc, git, make]
+  per_slot: { memory_mb: 6000, disk_mb: 9000 }   # a debug build of the dependencies is about 6 GB

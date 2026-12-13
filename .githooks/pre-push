@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Before a push: what CI's `make check` runs (cargo fmt --check, clippy with warnings as errors, the
+# tests), unless the pushed commits change only docs, CI or studio files. The first run in a fresh
+# checkout builds every dependency, a few minutes; later runs take under a minute.
+# Sandbox Studio runs this hook as a check (.sandbox/sandbox.yaml, checks: hooks).
+#
+# git passes, on stdin, one line per ref it pushes: <local ref> <local sha> <remote ref> <remote sha>.
+# Run with no stdin (.githooks/pre-push </dev/null), it checks the commits on HEAD that origin/main
+# does not have.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# In a studio slot the crates are in the slot (.sandbox/provision.sh) and there is no network.
+if [ -n "${SANDBOX_SLOT_DIR:-}" ]; then
+  export CARGO_HOME="$SANDBOX_SLOT_DIR/cargo-home" CARGO_NET_OFFLINE=true
+fi
+
+files=""
+everything=0
+add_range() {
+  local head=$1 base=$2
+  if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    base="$(git merge-base "$head" origin/main 2>/dev/null)" || base=""
+  fi
+  if [ -z "$base" ]; then
+    everything=1
+    return
+  fi
+  files+="$(git diff --name-only "$base" "$head")"$'\n'
+}
+lines=0
+if [ ! -t 0 ]; then
+  while read -r _ local_sha _ remote_sha; do
+    lines=$((lines + 1))
+    [[ $local_sha =~ ^0+$ ]] && continue # a branch being deleted
+    [[ $remote_sha =~ ^0+$ ]] && remote_sha=""
+    add_range "$local_sha" "$remote_sha"
+  done
+fi
+[ "$lines" -gt 0 ] || add_range HEAD ""
+
+code=$everything
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  case "$f" in
+    *.md | LICENSE | .gitignore | .github/* | .sandbox/* | .githooks/*) ;;
+    *) code=1 ;;
+  esac
+done <<<"$files"
+
+if [ "$code" = 0 ]; then
+  echo "pre-push: nothing to check for these changes" >&2
+  exit 0
+fi
+
+# Git is done with this repository. The tests make throwaway repositories with git, and under
+# Sandbox Studio the hook runs with GIT_DIR and GIT_WORK_TREE set, which those would inherit.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_PREFIX
+
+failed=()
+step() {
+  local name=$1 start=$SECONDS
+  shift
+  echo "pre-push: $name" >&2
+  if "$@"; then
+    echo "pre-push: $name ok ($((SECONDS - start))s)" >&2
+  else
+    echo "pre-push: $name FAILED ($((SECONDS - start))s)" >&2
+    failed+=("$name")
+  fi
+}
+step fmt cargo fmt --check
+step clippy cargo clippy --all-targets -- -D warnings
+step tests cargo test
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "pre-push: push stopped, failed: ${failed[*]} (git push --no-verify skips this hook)" >&2
+  exit 1
+fi
