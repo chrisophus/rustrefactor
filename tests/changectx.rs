@@ -85,9 +85,9 @@ fn a_changed_trait_method_brings_implementations_and_dyn_callers() {
 }
 
 #[test]
-fn a_struct_used_in_a_test_module_reaches_the_test_role() {
+fn a_struct_header_change_keeps_every_use_of_the_type() {
     let f = Fixture::new(LIB_CRATE);
-    f.edit("src/config.rs", "    pub limit: Limit,\n", "    pub limit: Limit,\n    pub name: String,\n");
+    f.edit("src/config.rs", "pub struct Config {\n", "#[derive(Clone)]\npub struct Config {\n");
     let env = f.envelope();
 
     one(&env, "enclosing", "src/config.rs:Config");
@@ -98,9 +98,48 @@ fn a_struct_used_in_a_test_module_reaches_the_test_role() {
     assert!(!scopes(&env, "caller").iter().any(|s| s.contains("tests")));
     let callers = scopes(&env, "caller");
     assert!(callers.contains(&"src/reexp.rs:compute".to_string()), "callers: {callers:?}");
-    // The field's type alias is the struct's shape.
+    assert!(callers.contains(&"src/lib.rs:run".to_string()), "callers: {callers:?}");
+}
+
+#[test]
+fn a_field_added_to_a_widely_used_struct_expands_no_mention_of_the_type() {
+    let f = Fixture::new(LIB_CRATE);
+    f.edit("src/config.rs", "    pub limit: Limit,\n", "    pub limit: Limit,\n    pub name: String,\n");
+    let env = f.envelope();
+
+    one(&env, "enclosing", "src/config.rs:Config");
+    assert!(role(&env, "caller").is_empty(), "callers: {:?}", scopes(&env, "caller"));
+    assert!(role(&env, "test").is_empty(), "tests: {:?}", scopes(&env, "test"));
+    // The field's type alias is still the struct's shape.
     let limit = one(&env, "type", "src/config.rs:Limit");
     assert_eq!(detail(limit, "via"), "declared");
+}
+
+#[test]
+fn an_edited_field_follows_the_code_that_uses_that_field_only() {
+    let f = Fixture::new(LIB_CRATE);
+    f.edit("src/config.rs", "    pub limit: Limit,\n", "    pub limit: u64,\n");
+    let env = f.envelope();
+
+    // `compute` reads `c.limit`; `run` only passes the config along.
+    let caller = one(&env, "caller", "src/reexp.rs:compute");
+    assert_eq!(detail(caller, "calls"), "src/config.rs:Config.limit");
+    assert_eq!(scopes(&env, "caller"), vec!["src/reexp.rs:compute"]);
+    // The test names the field in a struct literal.
+    let test = one(&env, "test", "src/lib.rs:tests::run_works");
+    assert_eq!(detail(test, "covers"), "src/config.rs:Config.limit");
+    assert_eq!(scopes(&env, "test"), vec!["src/lib.rs:tests::run_works"]);
+}
+
+#[test]
+fn a_field_line_changed_only_in_white_space_is_not_a_changed_field() {
+    let f = Fixture::new(LIB_CRATE);
+    f.edit("src/config.rs", "    pub limit: Limit,\n", "    pub limit:  Limit,\n");
+    let env = f.envelope();
+
+    one(&env, "enclosing", "src/config.rs:Config");
+    assert!(role(&env, "caller").is_empty(), "callers: {:?}", scopes(&env, "caller"));
+    assert!(role(&env, "test").is_empty(), "tests: {:?}", scopes(&env, "test"));
 }
 
 #[test]

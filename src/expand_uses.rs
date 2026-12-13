@@ -201,6 +201,22 @@ pub fn test_enclosing(b: &Builder, rel: &str, line: u32) -> Option<Decl> {
         .or(Some(innermost))
 }
 
+/// What the walk follows for a changed declaration: itself, or, for a type whose
+/// change is members only, each changed named field as `Type.member`.
+fn use_targets(d: &Decl) -> Vec<Decl> {
+    let Some(fields) = &d.changed_fields else { return vec![d.clone()] };
+    fields
+        .iter()
+        .map(|(name, offset)| {
+            let mut m = d.clone();
+            m.symbol = format!("{}.{name}", d.symbol);
+            m.scope = format!("{}:{}", d.rel, m.symbol);
+            m.name_offset = *offset;
+            m
+        })
+        .collect()
+}
+
 type Skip<'a> = dyn Fn(&Builder, &str, u32) -> bool + 'a;
 
 /// The walk behind both hops: every reference rust-analyzer resolves to one of
@@ -209,7 +225,8 @@ type Skip<'a> = dyn Fn(&Builder, &str, u32) -> bool + 'a;
 pub fn collect_uses_of(b: &mut Builder, targets: &[Decl], skip: &Skip<'_>) -> Vec<UseSite> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for d in targets {
+    for d in targets.iter().flat_map(use_targets) {
+        let d = &d;
         if d.kind == IMPL || is_test_kind(d.kind) {
             continue;
         }

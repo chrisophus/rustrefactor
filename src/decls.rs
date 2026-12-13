@@ -48,6 +48,10 @@ pub struct Decl {
     /// For a container (impl, trait, module, function), the spans of the
     /// declarations directly inside it.
     pub members: Vec<LineRange>,
+    /// Set for a struct or union whose changed lines all sit on named field
+    /// lines: the changed fields as `(name, name offset)`. The uses walk follows
+    /// these, not the type's name.
+    pub changed_fields: Option<Vec<(String, u32)>>,
 }
 
 pub const FUNCTION: &str = "function";
@@ -151,6 +155,7 @@ impl Ctx<'_> {
             range,
             node: node.clone(),
             members: Vec::new(),
+            changed_fields: None,
         }
     }
 }
