@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A struct or union that only gains or edits named fields now brings the callers and tests that
+  use those fields, not every function that mentions the type. They are named `Type.member` in
+  `details.calls` and `details.covers`.
+
 ## [0.1.0] - 2026-12-11
 
 First release. A Rust context provider for redline, mirroring gorefactor's and

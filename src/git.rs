@@ -149,6 +149,32 @@ pub fn hunk_ranges(repo: &str, base: &str, path: &str) -> Result<Vec<LineRange>,
     Ok(merge_ranges(&ranges))
 }
 
+/// Like `hunk_ranges`, but a line that changed only in white space is not
+/// reported.
+///
+/// # Errors
+/// git diff fails.
+pub fn hunk_ranges_ignoring_space(repo: &str, base: &str, path: &str) -> Result<Vec<LineRange>, String> {
+    let out = git_output(repo, &["diff", "-U0", "-w", "--no-color", base, "--", path])?;
+    let ranges: Vec<LineRange> = out.lines().filter(|l| l.starts_with("@@")).filter_map(parse_hunk_header).collect();
+    Ok(merge_ranges(&ranges))
+}
+
+/// The line each deleting hunk of `path` sits after: hunks that add nothing.
+///
+/// # Errors
+/// git diff fails.
+pub fn deletion_points(repo: &str, base: &str, path: &str) -> Result<Vec<u32>, String> {
+    let out = diff_u0(repo, base, path)?;
+    Ok(out
+        .lines()
+        .filter(|l| l.starts_with("@@"))
+        .filter(|l| l.find('+').and_then(|i| start_count(&l[i + 1..], &[' ', '@'])).is_some_and(|(_, c)| c == 0))
+        .filter_map(parse_hunk_header)
+        .map(|r| r.start)
+        .collect())
+}
+
 /// The base-side spans a diff deletes from `path`.
 ///
 /// # Errors

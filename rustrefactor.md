@@ -118,6 +118,14 @@ or a `fn` item nested in a function body. Kinds: `function`, `struct`, `enum`, `
 - A use is a **test** use when rust-analyzer marks it `TEST`, when its path is a test path, or when
   any enclosing decl is a `test` or `test module` — Rust's unit tests live in the file they test, so
   the path rule alone would miss nearly all of them. Test uses group by innermost enclosing decl.
+- **Members-only type changes.** A changed struct or union whose changed lines all sit on named
+  field lines (below its `{`; no removed line, no tuple field) is "members only". Its name is not a
+  target of the walk: each changed named field is, so a use is an access, a literal key or a
+  destructuring that names the field, and a function that merely mentions the type is not expanded.
+  A field the change adds has no uses outside the diff and yields none; a field line that changed
+  only in white space (`git diff -w`) is not a changed field. The field is named `Type.member` in
+  `details.calls` (caller) and `details.covers` (test). Any other change to the declaration (its
+  header line, a removed line) keeps the walk from the type's name.
 - Dedupe key `file:line:scope`; caller expansions carry the outermost enclosing function, as built
   in tsrefactor.
 
